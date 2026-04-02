@@ -1,0 +1,8 @@
+{
+  "name": "power-bi",
+  "version": "0.1.0",
+  "description": "Power BI productivity tools for financial services: DAX measure authoring, semantic data model design, Power Query transformations, report layout, and workspace deployment workflows.",
+  "author": {
+    "name": "Anthropic"
+  }
+}
