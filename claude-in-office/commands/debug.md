@@ -13,10 +13,46 @@ Ask the admin to describe the symptom. Route by answer:
 
 | Symptom | Section |
 |---|---|
+| Add-in shows "Your add-in setup needs an update" with mention of `gateway_token` | [Fragment migration (post Oct 19)](#fragment-migration-post-oct-19) |
 | Updated the manifest but users still see old config | [Stale config after update](#stale-config-after-update) |
 | Add-in shows "Connection failed" | [Read the error paste](#read-the-error-paste) |
 | Add-in doesn't appear in Excel/PowerPoint at all | [Add-in not visible](#add-in-not-visible) |
 | Sign-in popup fails or loops | [Admin consent](#admin-consent) |
+
+---
+
+## Fragment migration (post Oct 19)
+
+**Symptom:** Users see a banner reading *"Your add-in setup needs an update — Since October 19, Claude no longer reads these settings from the part of the manifest URL after ?: gateway_token"*. The Token field on the connection form is blank even though the manifest had a token.
+
+**Cause:** Anthropic changed the add-in to read config from the **URL fragment** (`#key=value`) instead of the query string (`?key=value`). Any manifest generated before October 19 puts params after `?` — the add-in now ignores those.
+
+**Fix:**
+
+1. Regenerate the manifest with the updated `build-manifest.mjs` (which now writes params after `#`):
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/build-manifest.mjs" manifest.xml \
+  gateway_url=<your-gateway-url> \
+  gateway_token=<your-token> \
+  [gateway_auth_header=authorization]   # only if your gateway expects Bearer
+```
+
+2. Validate:
+
+```bash
+npx --yes office-addin-manifest validate manifest.xml
+```
+
+3. Bump the `<Version>` fourth segment in `manifest.xml` (M365 silently ignores re-uploads with the same version), then re-upload in M365 Admin Center → Integrated apps.
+
+4. Users who already opened the add-in today may need to clear the client cache:
+
+   **Windows:** `rd /s /q "%LOCALAPPDATA%\Microsoft\Office\16.0\Wef"`
+
+   **macOS:** `rm -rf ~/Library/Containers/com.microsoft.Excel/Data/Documents/wef`
+
+   Then relaunch Excel/Word.
 
 If they have an error paste from the add-in (the **Copy error details** button
 on the connect-failed screen), always start there. It carries everything.

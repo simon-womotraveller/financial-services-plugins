@@ -72,6 +72,8 @@ async function main() {
   }
 
   // URLSearchParams joins with `&`; XML attribute values need it escaped.
+  // Since October 19 the add-in reads config from the URL fragment (#), not the
+  // query string — place all org params after # so the add-in can find them.
   const qs = params.toString().replaceAll("&", "&amp;");
 
   const res = await fetch(MANIFEST_URL);
@@ -80,8 +82,8 @@ async function main() {
 
   for (const slot of URL_SLOTS) {
     if (!slot.test(xml)) throw new Error(`manifest missing expected URL slot: ${slot.source}`);
-    // The template URL already carries ?m=<tag> — append with & not a second ?
-    xml = xml.replace(slot, (_, pre, url, post) => pre + url + (url.includes("?") ? "&amp;" : "?") + qs + post);
+    // Strip any existing fragment first, then append config params after #.
+    xml = xml.replace(slot, (_, pre, url, post) => pre + url.replace(/#.*$/, "") + "#" + qs + post);
   }
 
   writeFileSync(out, xml);
