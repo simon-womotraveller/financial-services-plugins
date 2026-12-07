@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fetches the canonical add-in manifest and writes a customized copy with your
-// org's config baked into the taskpane URL as query parameters.
+// org's config baked into the taskpane URL: sensitive settings after #, other settings after ?.
 //
 // Usage: node build-manifest.mjs <out.xml> key=value [key=value ...]
 // Example: node build-manifest.mjs acme.xml gcp_project_id=acme gcp_region=us-east5
@@ -11,6 +11,9 @@ const MANIFEST_URL = process.env.MANIFEST_URL || "https://pivot.claude.ai/manife
 
 // The manifest has two URL slots Office reads from; both must carry the same params.
 const URL_SLOTS = [/(<SourceLocation\s+DefaultValue=")([^"]+)(")/, /(id="Taskpane\.Url"\s+DefaultValue=")([^"]+)(")/];
+
+// Sensitive settings; emitted in the URL fragment so they aren't part of the request.
+const SENSITIVE_KEYS = new Set(["gateway_token", "google_client_secret"]);
 
 // Recognized config keys. `pattern` is a shape hint — mismatches warn but don't block
 // (your infra may look different). `secret` keys warn louder: the manifest is an
@@ -71,10 +74,13 @@ async function main() {
     throw new Error(`${needsEntra} requires entra_sso=1 (the add-in needs an Entra ID token to use it)`);
   }
 
-  // URLSearchParams joins with `&`; XML attribute values need it escaped.
-  // Since October 19 the add-in reads config from the URL fragment (#), not the
-  // query string — place all org params after # so the add-in can find them.
-  const qs = params.toString().replaceAll("&", "&amp;");
+  // The add-in reads sensitive settings only from the URL fragment (#); the
+  // rest stay query parameters. URLSearchParams joins with `&`, which XML
+  // attribute values need escaped.
+  const query = new URLSearchParams();
+  const fragment = new URLSearchParams();
+  for (const [k, v] of params) (SENSITIVE_KEYS.has(k) ? fragment : query).set(k, v);
+  const xmlEscape = (s) => s.replaceAll("&", "&amp;");
 
   const res = await fetch(MANIFEST_URL);
   if (!res.ok) throw new Error(`fetch ${MANIFEST_URL}: ${res.status} ${res.statusText}`);
@@ -82,8 +88,14 @@ async function main() {
 
   for (const slot of URL_SLOTS) {
     if (!slot.test(xml)) throw new Error(`manifest missing expected URL slot: ${slot.source}`);
-    // Strip any existing fragment first, then append config params after #.
-    xml = xml.replace(slot, (_, pre, url, post) => pre + url.replace(/#.*$/, "") + "#" + qs + post);
+    xml = xml.replace(slot, (_, pre, url, post) => {
+      if (url.includes("#")) throw new Error(`template URL already has a fragment: ${url}`);
+      let result = url;
+      // The template URL already carries ?m=<tag> — append with & not a second ?
+      if (query.size) result += (url.includes("?") ? "&amp;" : "?") + xmlEscape(query.toString());
+      if (fragment.size) result += "#" + xmlEscape(fragment.toString());
+      return pre + result + post;
+    });
   }
 
   writeFileSync(out, xml);

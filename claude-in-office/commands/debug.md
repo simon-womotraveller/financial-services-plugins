@@ -25,11 +25,11 @@ Ask the admin to describe the symptom. Route by answer:
 
 **Symptom:** Users see a banner reading *"Your add-in setup needs an update — Since October 19, Claude no longer reads these settings from the part of the manifest URL after ?: gateway_token"*. The Token field on the connection form is blank even though the manifest had a token.
 
-**Cause:** Anthropic changed the add-in to read config from the **URL fragment** (`#key=value`) instead of the query string (`?key=value`). Any manifest generated before October 19 puts params after `?` — the add-in now ignores those.
+**Cause:** The add-in now reads sensitive settings (`gateway_token`, `google_client_secret`) only from the **URL fragment** (`#key=value`). Non-sensitive settings such as `gateway_url` stay in the query string (`?key=value`). Any manifest generated before October 19 puts the token after `?` — the add-in now ignores it there.
 
 **Fix:**
 
-1. Regenerate the manifest with the updated `build-manifest.mjs` (which now writes params after `#`):
+1. Regenerate the manifest with the updated `build-manifest.mjs` (which now writes sensitive settings after `#` and the rest after `?`):
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/build-manifest.mjs" manifest.xml \
