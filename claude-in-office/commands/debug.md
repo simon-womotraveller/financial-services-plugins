@@ -46,13 +46,9 @@ npx --yes office-addin-manifest validate manifest.xml
 
 3. Bump the `<Version>` fourth segment in `manifest.xml` (M365 silently ignores re-uploads with the same version), then re-upload in M365 Admin Center → Integrated apps.
 
-4. Users who already opened the add-in today may need to clear the client cache:
+4. Clients pick up the new manifest on their own within Microsoft's update window (up to 72h). If that is too slow, redeploy with a fresh `<Id>` (see [Nuclear option](#nuclear-option-redeploy-with-a-fresh-id)).
 
-   **Windows:** `rd /s /q "%LOCALAPPDATA%\Microsoft\Office\16.0\Wef"`
-
-   **macOS:** `rm -rf ~/Library/Containers/com.microsoft.Excel/Data/Documents/wef`
-
-   Then relaunch Excel/Word.
+   **Do not delete the `Wef` folder on Windows to speed this up.** The add-in's chat history, skills, MCP registrations and memory live in the same tree (`%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\webview2\…`) and cannot be restored.
 
 If they have an error paste from the add-in (the **Copy error details** button
 on the connect-failed screen), always start there. It carries everything.
@@ -132,10 +128,10 @@ rm -rf ~/Library/Containers/com.microsoft.Excel/Data/Documents/wef
 rm -rf ~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef
 ```
 
-**Windows:**
-```cmd
-rd /s /q "%LOCALAPPDATA%\Microsoft\Office\16.0\Wef"
-```
+**Windows:** there is no safe folder to delete. `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef`
+also holds the add-in's chat history, skills, MCP registrations and memory
+(under `webview2\…`), and deleting it destroys them permanently. Wait out the
+service TTL or redeploy with a fresh `<Id>` (below) instead.
 
 Relaunch. If still stale, the service-side cache hasn't caught up. Wait, or
 use a fresh `<Id>` (below).
